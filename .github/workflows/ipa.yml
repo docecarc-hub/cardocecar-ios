@@ -1,16 +1,14 @@
 # Gera a IPA (sem assinatura) do app de iPhone da Car Doce Car.
-# Rode em: Actions -> "Gerar IPA" -> Run workflow. A IPA fica em "Artifacts" no fim da execução.
+# Rode em: Actions -> "Gerar IPA" -> Run workflow (só roda quando você mandar). A IPA fica em "Artifacts" no fim da execução.
 # Depois assine e instale com Sideloadly, AltStore, ESign etc.
 name: Gerar IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   ipa:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -37,19 +35,23 @@ jobs:
       - name: Compilar (sem assinatura)
         working-directory: ios/App
         run: |
+          set -eo pipefail
           if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
           xcodebuild $TARGET -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            build
+            build | tail -n 40
 
       - name: Montar a IPA
         working-directory: ios/App
         run: |
+          set -eo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qr "$GITHUB_WORKSPACE/CarDoceCar.ipa" Payload
+          cp -R "$APP" Payload/
+          zip -qry "$GITHUB_WORKSPACE/CarDoceCar.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/CarDoceCar.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
