@@ -1,0 +1,41 @@
+name: CarDoceCar
+options:
+  bundleIdPrefix: br.com.cardocecar
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.0.0
+targets:
+  CarDoceCar:
+    type: application
+    platform: iOS
+    sources:
+      - path: CarDoceCar
+    dependencies:
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+    info:
+      path: CarDoceCar/Info.plist
+      properties:
+        CFBundleDisplayName: Car Doce Car
+        CFBundleShortVersionString: "2.1"
+        CFBundleVersion: "7"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Light
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationQueriesSchemes: [whatsapp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.cardocecar.app
+        SWIFT_VERSION: "5"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""

@@ -1,57 +1,37 @@
-# Gera a IPA (sem assinatura) do app de iPhone da Car Doce Car.
-# Rode em: Actions -> "Gerar IPA" -> Run workflow (só roda quando você mandar). A IPA fica em "Artifacts" no fim da execução.
-# Depois assine e instale com Sideloadly, AltStore, ESign etc.
 name: Gerar IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   ipa:
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
+      - name: Ferramentas
+        run: brew install xcodegen
 
-      - name: Instalar o Capacitor
-        run: npm install
+      - name: Ícone 1024
+        run: sips -z 1024 1024 resources/logo512.png --out CarDoceCar/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 
-      - name: Criar o projeto iOS
-        run: npx cap add ios
-
-      - name: Ícone do app (logo da loja)
-        run: |
-          mkdir -p assets
-          sips -z 1024 1024 resources/logo512.png --out assets/icon-only.png
-          cp assets/icon-only.png assets/splash.png
-          npx @capacitor/assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff' || echo "Ícone padrão mantido"
-
-      - name: Sincronizar
-        run: npx cap sync ios
+      - name: Gerar projeto
+        run: xcodegen generate
 
       - name: Compilar (sem assinatura)
-        working-directory: ios/App
         run: |
-          set -eo pipefail
-          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
-          xcodebuild $TARGET -scheme App -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            build | tail -n 40
+          xcodebuild -project CarDoceCar.xcodeproj -scheme CarDoceCar             -configuration Release -sdk iphoneos -destination "generic/platform=iOS"             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -n 60; tail -n 30 build.log; exit 1; }
+          tail -n 5 build.log
 
-      - name: Montar a IPA
-        working-directory: ios/App
+      - name: Empacotar IPA
         run: |
-          set -eo pipefail
-          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          APP=$(find build/Build/Products -name "CarDoceCar.app" -type d | head -n 1)
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry "$GITHUB_WORKSPACE/CarDoceCar.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/CarDoceCar.ipa"
+          zip -qry CarDoceCar.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:

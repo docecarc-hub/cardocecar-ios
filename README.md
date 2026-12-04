@@ -1,11 +1,11 @@
-# Car Doce Car – app de iPhone
+# Car Doce Car — app iPhone (nativo, SwiftUI)
 
-Abre a agenda oficial (https://car-doce-car.vercel.app) em tela cheia, como app.
-Não guarda senha nem dados: tudo vem do site.
+App nativo em Swift, igual ao app Android: login (com código do autenticador), agenda em tempo real,
+pedidos pelo WhatsApp, lembretes, clientes para chamar e lixeira. Usa o mesmo Firebase e o mesmo Worker.
 
 ## Gerar a IPA
-1. Aba **Actions** → **Gerar IPA** → **Run workflow**.
-2. Quando terminar (uns 10 min), abra a execução e baixe **CarDoceCar-ipa** em *Artifacts*.
-3. Assine e instale com Sideloadly / AltStore / ESign.
+GitHub → Actions → **Gerar IPA** → Run workflow (também roda sozinho a cada push).
+Baixe o artefato `CarDoceCar-ipa`, extraia o `.zip` e instale o `CarDoceCar.ipa` com Sideloadly/AltStore.
 
-Sem conta paga da Apple, a assinatura vale 7 dias.
+A IPA sai sem assinatura; o Sideloadly assina com o seu Apple ID. Notificações push no iPhone
+precisam de conta paga de desenvolvedor Apple.

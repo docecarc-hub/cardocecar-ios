@@ -3,3 +3,8 @@ ios
 assets
 *.ipa
 cardocecar-ios
+CarDoceCar.xcodeproj
+build
+Payload
+CarDoceCar/Info.plist
+CarDoceCar/Assets.xcassets/AppIcon.appiconset/icon-1024.png
