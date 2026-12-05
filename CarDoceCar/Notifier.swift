@@ -31,6 +31,18 @@ final class Notifier: NSObject, ObservableObject {
     /// Logo depois da primeira carga, só registra o que existe (sem avisar).
     private var quietUntil = Date.distantPast
     private var lastAppointments: [Appointment] = []
+    /// Agendamentos alterados NESTE iPhone há pouco: não avisa o próprio aparelho.
+    /// (Mudanças feitas no site ou em outro aparelho, mesmo com o mesmo login, avisam.)
+    private var localChanges: [String: Date] = [:]
+
+    func markLocal(_ id: String) {
+        localChanges[id] = Date()
+    }
+
+    private func isLocal(_ id: String) -> Bool {
+        guard let at = localChanges[id] else { return false }
+        return Date().timeIntervalSince(at) < 120
+    }
 
     private override init() {
         let d = UserDefaults.standard
@@ -144,7 +156,7 @@ final class Notifier: NSObject, ObservableObject {
             if w.postSaleReply == "book" && !w.postSaleResolved {
                 return ("🗓️ \(name) quer agendar", "Respondeu o pós-venda pelo WhatsApp. \(what)".trimmed)
             }
-            guard a.createdBy != uid, a.date >= today else { return nil }
+            guard !isLocal(a.id), a.date >= today else { return nil }
             let by = a.createdByName.isEmpty ? "" : " · por \(a.createdByName)"
             return ("Novo agendamento", "\(name) · \(when)\(what.isEmpty ? "" : "\n\(what)")\(by)")
         }
@@ -154,12 +166,12 @@ final class Notifier: NSObject, ObservableObject {
         let (oldSlot, oldAnswer, oldPost, oldDeleted) = (parts[0], parts[1], parts[2], parts[3])
 
         if a.isDeleted {
-            guard oldDeleted == "0", a.deletedBy != uid else { return nil }
+            guard oldDeleted == "0", !isLocal(a.id) else { return nil }
             let by = a.deletedByName.isEmpty ? "" : " · por \(a.deletedByName)"
             return ("Agendamento excluído", "\(name) · \(when)\(by)")
         }
         if oldDeleted == "1" {
-            guard a.updatedBy != uid else { return nil }
+            guard !isLocal(a.id) else { return nil }
             return ("Agendamento restaurado", "\(name) · \(when)")
         }
         let answer = "\(w.confirmation)@\(w.confirmationFor)"
@@ -167,7 +179,7 @@ final class Notifier: NSObject, ObservableObject {
             if w.confirmation == "confirmed" { return ("✅ \(name) confirmou", "Vem \(when). Respondeu pelo WhatsApp.") }
             if w.confirmation == "reschedule" { return ("📅 \(name) pediu para reagendar", "Era \(when). Combine um novo horário.") }
         }
-        if oldSlot != a.slotKey && a.updatedBy != uid && !a.isCompleted {
+        if oldSlot != a.slotKey && !isLocal(a.id) && !a.isCompleted {
             let by = a.updatedByName.isEmpty ? "" : " · por \(a.updatedByName)"
             return ("Agendamento remarcado", "\(name) · agora \(when)\(by)")
         }

@@ -41,17 +41,20 @@ enum Repository {
         data["createdByName"] = actor.name
         data["createdAt"] = FieldValue.serverTimestamp()
         let ref = appointments.document()
+        await Notifier.shared.markLocal(ref.documentID)
         try await ref.setData(data)
         await notify(ref.documentID, event: "created")
     }
 
     /// Altera campos, registrando quem alterou. Remarcou (data/horário) → avisa a equipe.
     static func update(_ id: String, fields: [String: Any], actor: Profile, rescheduled: Bool) async throws {
+        await Notifier.shared.markLocal(id)
         try await appointments.document(id).updateData(withAudit(fields, actor))
         if rescheduled { await notify(id, event: "rescheduled") }
     }
 
     static func moveToTrash(_ id: String, actor: Profile) async throws {
+        await Notifier.shared.markLocal(id)
         let fields: [String: Any] = [
             "isDeleted": true, "deletedAt": FieldValue.serverTimestamp(),
             "deletedBy": actor.uid, "deletedByName": actor.name,
@@ -60,6 +63,7 @@ enum Repository {
     }
 
     static func restore(_ id: String, actor: Profile) async throws {
+        await Notifier.shared.markLocal(id)
         let fields: [String: Any] = ["isDeleted": false, "deletedAt": NSNull(), "deletedBy": NSNull(), "deletedByName": NSNull()]
         try await appointments.document(id).updateData(withAudit(fields, actor))
     }
