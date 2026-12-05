@@ -90,7 +90,8 @@ struct AppointmentCard: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 12).padding(.vertical, 10)
-                        .background(Brand.tint)
+                        .background(isDone ? Brand.surface : Brand.tint)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(isDone ? Brand.line : .clear))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .padding(.top, 12)
                         .opacity(isDone ? 0.75 : 1)

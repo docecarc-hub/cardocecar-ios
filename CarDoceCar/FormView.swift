@@ -25,6 +25,8 @@ struct AppointmentFormView: View {
     @State private var confirmConflict = false
     @State private var saving = false
     @State private var error = ""
+    /// Qual seletor está aberto: "date", "time" ou nil.
+    @State private var picking: String?
 
     init(existing: Appointment?, prefill: Appointment?, profile: Profile, store: AgendaStore, onSaved: @escaping (String) -> Void) {
         self.existing = existing
@@ -97,22 +99,51 @@ struct AppointmentFormView: View {
 
                     HStack(alignment: .top, spacing: 12) {
                         field("Data", key: "data") {
-                            DatePicker("", selection: $day, displayedComponents: .date)
-                                .labelsHidden()
-                                .environment(\.locale, ptBR)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        field("Horário", key: "horário") {
-                            if hasTime {
-                                DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                                    .environment(\.locale, ptBR)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                Button("Escolher") { hasTime = true; missing.remove("horário") }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            pickerButton(formatDate(day, "EEE, dd/MM/yyyy").capitalizedFirst, icon: "calendar", open: picking == "date") {
+                                picking = picking == "date" ? nil : "date"
                             }
                         }
+                        field("Horário", key: "horário") {
+                            pickerButton(hasTime ? hhmm(time) : "Escolher", icon: "clock", open: picking == "time", placeholder: !hasTime) {
+                                picking = picking == "time" ? nil : "time"
+                            }
+                        }
+                    }
+
+                    if picking == "date" {
+                        DatePicker("", selection: $day, in: Calendar.current.startOfDay(for: Date()).addingTimeInterval(-86_400 * 365)..., displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .environment(.locale, ptBR)
+                            .padding(8)
+                            .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
+                            .onChange(of: day) { _ in picking = nil; missing.remove("data") }
+                    }
+
+                    if picking == "time" {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Toque num horário (em laranja = já tem serviço perto)").font(.system(size: 12)).foregroundColor(Brand.muted)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                                ForEach(slots, id: .self) { slot in
+                                    let busy = !findConflicts(store.appointments, date: dateIso, time: slot, excludeId: existing?.id).isEmpty
+                                    let on = hasTime && hhmm(time) == slot
+                                    Button { setTime(slot) } label: {
+                                        Text(slot)
+                                            .font(.system(size: 14, weight: on ? .bold : .medium))
+                                            .foregroundColor(on ? .white : busy ? Brand.amber : Brand.blue)
+                                            .frame(maxWidth: .infinity, minHeight: 38)
+                                            .background(on ? Brand.blue : busy ? Brand.amberSoft : Brand.blueSoft)
+                                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            DatePicker("Outro horário", selection: Binding(get: { time }, set: { time = $0; hasTime = true; missing.remove("horário") }),
+                                       displayedComponents: .hourAndMinute)
+                                .environment(.locale, ptBR)
+                                .font(.system(size: 14))
+                        }
+                        .padding(12)
+                        .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
                     }
 
                     if showConflicts {
@@ -189,10 +220,14 @@ struct AppointmentFormView: View {
             }
             .background(Brand.page.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
+            .animation(.easeInOut(duration: 0.2), value: picking)
             .navigationTitle(isEdit ? "Editar agendamento" : "Novo agendamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salvar", action: submit).fontWeight(.semibold).disabled(saving)
+                }
             }
             .alert("Horário ocupado", isPresented: $confirmConflict) {
                 Button("Voltar", role: .cancel) {}
@@ -201,6 +236,33 @@ struct AppointmentFormView: View {
                 Text("Já existe serviço marcado perto de \(timeText) nesse dia. Quer agendar mesmo assim?")
             }
         }
+    }
+
+    /// Horários de meia em meia hora do expediente.
+    private var slots: [String] {
+        stride(from: 7 * 60 + 30, through: 18 * 60, by: 30).map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }
+    }
+
+    private func setTime(_ slot: String) {
+        guard let m = timeToMinutes(slot) else { return }
+        time = Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? time
+        hasTime = true
+        missing.remove("horário")
+        picking = nil
+    }
+
+    private func pickerButton(_ text: String, icon: String, open: Bool, placeholder: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 14)).foregroundColor(Brand.blue)
+                Text(text).foregroundColor(placeholder ? Brand.muted : Brand.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundColor(Brand.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func field<Content: View>(_ label: String, key: String, hint: String? = nil, @ViewBuilder content: () -> Content) -> some View {

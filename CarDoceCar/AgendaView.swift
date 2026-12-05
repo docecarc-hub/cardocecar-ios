@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AgendaTab: String, CaseIterable, Identifiable {
-    case today = "Hoje", upcoming = "Próximos", overdue = "Atrasados", done = "Concluídos", all = "Todos"
+    case today = "Hoje", upcoming = "Próximos", overdue = "Atrasados", done = "Feitos", all = "Todos"
     var id: String { rawValue }
 
     var empty: String {
@@ -318,7 +318,7 @@ struct AgendaView: View {
                     let count = t == .today ? pendingToday : t == .all ? 0 : all.filter { t.matches($0, today: todayIso) }.count
                     Button { tab = t } label: {
                         HStack(spacing: 6) {
-                            Text(t.rawValue).font(.system(size: 14, weight: on ? .semibold : .medium))
+                            Text(t.rawValue).font(.system(size: 13.5, weight: on ? .semibold : .medium))
                                 .foregroundColor(on ? Brand.blue : Brand.muted)
                             if count > 0 {
                                 Text("\(count)").font(.system(size: 11, weight: .semibold))
@@ -328,7 +328,7 @@ struct AgendaView: View {
                                     .clipShape(Capsule())
                             }
                         }
-                        .padding(.horizontal, 14).frame(height: 38)
+                        .padding(.horizontal, 11).frame(height: 38)
                         .background(on ? Brand.surface : .clear)
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                         .shadow(color: on ? Color.black.opacity(0.06) : .clear, radius: 2, y: 1)
