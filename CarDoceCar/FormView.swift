@@ -110,41 +110,8 @@ struct AppointmentFormView: View {
                         }
                     }
 
-                    if picking == "date" {
-                        DatePicker("", selection: $day, in: Calendar.current.startOfDay(for: Date()).addingTimeInterval(-86_400 * 365)..., displayedComponents: .date)
-                            .datePickerStyle(.graphical)
-                            .environment(.locale, ptBR)
-                            .padding(8)
-                            .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
-                            .onChange(of: day) { _ in picking = nil; missing.remove("data") }
-                    }
-
-                    if picking == "time" {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Toque num horário (em laranja = já tem serviço perto)").font(.system(size: 12)).foregroundColor(Brand.muted)
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                                ForEach(slots, id: .self) { slot in
-                                    let busy = !findConflicts(store.appointments, date: dateIso, time: slot, excludeId: existing?.id).isEmpty
-                                    let on = hasTime && hhmm(time) == slot
-                                    Button { setTime(slot) } label: {
-                                        Text(slot)
-                                            .font(.system(size: 14, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .white : busy ? Brand.amber : Brand.blue)
-                                            .frame(maxWidth: .infinity, minHeight: 38)
-                                            .background(on ? Brand.blue : busy ? Brand.amberSoft : Brand.blueSoft)
-                                            .clipShape(RoundedRectangle(cornerRadius: 9))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            DatePicker("Outro horário", selection: Binding(get: { time }, set: { time = $0; hasTime = true; missing.remove("horário") }),
-                                       displayedComponents: .hourAndMinute)
-                                .environment(.locale, ptBR)
-                                .font(.system(size: 14))
-                        }
-                        .padding(12)
-                        .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
+                    if picking == "date" { datePanel }
+                    if picking == "time" { timePanel }
 
                     if showConflicts {
                         VStack(alignment: .leading, spacing: 4) {
@@ -236,6 +203,49 @@ struct AppointmentFormView: View {
                 Text("Já existe serviço marcado perto de \(timeText) nesse dia. Quer agendar mesmo assim?")
             }
         }
+    }
+
+    private var datePanel: some View {
+        DatePicker("", selection: $day, displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .environment(\.locale, ptBR)
+                            .padding(8)
+                            .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
+                            .onChange(of: day) { _ in picking = nil; missing.remove("data") }
+    }
+
+    private var timePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+                            Text("Toque num horário (em laranja = já tem serviço perto)").font(.system(size: 12)).foregroundColor(Brand.muted)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                                ForEach(slots, id: \.self) { slotButton($0) }
+                            }
+                            DatePicker("Outro horário", selection: otherTime, displayedComponents: .hourAndMinute)
+                                .environment(\.locale, ptBR)
+                                .font(.system(size: 14))
+                        }
+                        .padding(12)
+                        .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func slotButton(_ slot: String) -> some View {
+        let busy = !findConflicts(store.appointments, date: dateIso, time: slot, excludeId: existing?.id).isEmpty
+        let on = hasTime && hhmm(time) == slot
+        let fg: Color = on ? .white : (busy ? Brand.amber : Brand.blue)
+        let bg: Color = on ? Brand.blue : (busy ? Brand.amberSoft : Brand.blueSoft)
+        return Button { setTime(slot) } label: {
+            Text(slot)
+                .font(.system(size: 14, weight: on ? .bold : .medium))
+                .foregroundColor(fg)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(bg)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var otherTime: Binding<Date> {
+        Binding(get: { time }, set: { time = $0; hasTime = true; missing.remove("horário") })
     }
 
     /// Horários de meia em meia hora do expediente.
