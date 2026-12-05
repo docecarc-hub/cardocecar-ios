@@ -71,7 +71,8 @@ struct AgendaView: View {
     private var todayIso: String { isoDay(now) }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            header
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if let hint = role.hint {
@@ -90,11 +91,10 @@ struct AgendaView: View {
                 .padding(16)
                 .padding(.bottom, 40)
             }
-            .background(Brand.page.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { topBar }
             .refreshable { now = Date() }
+            .scrollDismissesKeyboard(.immediately)
         }
+        .background(Brand.page.ignoresSafeArea())
         .onReceive(timer) { now = $0 }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -145,24 +145,30 @@ struct AgendaView: View {
 
     // MARK: Topo
 
-    @ToolbarContentBuilder private var topBar: some ToolbarContent {
-        ToolbarItem(placement: .navigationBarLeading) {
-            Image("Logo").resizable().scaledToFit().frame(height: 34)
-        }
-        ToolbarItemGroup(placement: .navigationBarTrailing) {
+    /// Cabeçalho branco fixo (como o do site): logo, "Novo" e menu da conta.
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image("Logo").resizable().scaledToFit().frame(height: 40)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Agendamentos").font(.system(size: 16, weight: .bold)).foregroundColor(Brand.ink)
+                Text("Car Doce Car").font(.system(size: 12)).foregroundColor(Brand.muted)
+            }
+            Spacer(minLength: 8)
             if role.can(.create) {
                 Button { sheet = .new(prefill: nil) } label: {
-                    Label("Novo", systemImage: "plus")
-                        .labelStyle(.titleAndIcon)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Brand.blue)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus").font(.system(size: 13, weight: .bold))
+                        Text("Novo").font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14).frame(height: 38)
+                    .background(Brand.blue)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                .buttonStyle(.plain)
             }
             Menu {
-                Section("\(profile.name.isEmpty ? profile.email : profile.name) · \(role.label)") {
+                Section("(profile.name.isEmpty ? profile.email : profile.name) · (role.label)") {
                     if role.can(.edit) {
                         Button { sheet = .winback } label: { Label("Clientes para chamar", systemImage: "person.crop.circle.badge.questionmark") }
                     }
@@ -173,13 +179,16 @@ struct AgendaView: View {
                 Button(role: .destructive) { session.signOut() } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
             } label: {
                 Text(initials(profile.name))
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundColor(.white)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 38, height: 38)
                     .background(LinearGradient(colors: [Brand.blue, Color(hex: 0x2A4BC4)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .clipShape(Circle())
             }
         }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Brand.surface.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Rectangle().fill(Brand.line).frame(height: 1) }
     }
 
     private func initials(_ name: String) -> String {
@@ -277,7 +286,7 @@ struct AgendaView: View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundColor(Color(hex: 0x8A91A5))
-                TextField("Buscar cliente, carro, serviço, data...", text: $search)
+                TextField("Buscar cliente, carro, placa...", text: $search)
                     .font(.system(size: 14))
                     .autocorrectionDisabled()
                 if !search.isEmpty {
@@ -289,10 +298,10 @@ struct AgendaView: View {
             .overlay(Capsule().stroke(Brand.line))
 
             Button { onlyStarred.toggle() } label: {
-                Text(onlyStarred ? "★ Favoritos" : "☆ Favoritos")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(onlyStarred ? .white : Brand.blue)
-                    .padding(.horizontal, 14).frame(height: 44)
+                Image(systemName: onlyStarred ? "star.fill" : "star")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(onlyStarred ? .white : Color(hex: 0xD99A00))
+                    .frame(width: 44, height: 44)
                     .background(onlyStarred ? Brand.blue : Brand.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(onlyStarred ? Brand.blue : Brand.line))

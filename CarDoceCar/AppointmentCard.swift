@@ -166,6 +166,8 @@ struct AppointmentCard: View {
         HStack(spacing: 6) {
             Image(systemName: icon).font(.system(size: 12)).foregroundColor(Color(hex: 0x8A93AB)).frame(width: 16)
             Text(text).font(.system(size: muted ? 13 : 14)).foregroundColor(muted ? Brand.muted : Brand.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
     }
 }
