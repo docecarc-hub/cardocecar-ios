@@ -29,6 +29,8 @@ targets:
         UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
         LSApplicationQueriesSchemes: [whatsapp]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [br.com.cardocecar.app.refresh]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: br.com.cardocecar.app

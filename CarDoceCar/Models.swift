@@ -87,6 +87,11 @@ struct Appointment: Identifiable, Equatable {
     var completedAt: Date?
     var deletedAt: Date?
     var deletedByName: String
+    var createdBy: String
+    var createdByName: String
+    var updatedBy: String
+    var updatedByName: String
+    var deletedBy: String
     var whatsApp: ClientWhatsApp
 
     var price: Double { Double(priceCents) / 100 }
@@ -130,6 +135,11 @@ struct Appointment: Identifiable, Equatable {
         completedAt = date("completedAt")
         deletedAt = date("deletedAt")
         deletedByName = text("deletedByName")
+        createdBy = text("createdBy")
+        createdByName = text("createdByName")
+        updatedBy = text("updatedBy")
+        updatedByName = text("updatedByName")
+        deletedBy = text("deletedBy")
         whatsApp = ClientWhatsApp(
             reminderFor: text("clientReminderFor"),
             reminderStatus: text("clientReminderStatus"),

@@ -62,6 +62,7 @@ final class Session: ObservableObject {
     }
 
     func signOut() {
+        Notifier.shared.stop()
         try? Auth.auth().signOut()
     }
 
@@ -123,10 +124,22 @@ final class AgendaStore: ObservableObject {
     private var pending: [String: Appointment] = [:]
     private var listeners: [ListenerRegistration] = []
     let unitId: String
+    let uid: String
+    private var trashLoaded = false
+    private var bookingsLoaded = false
 
-    init(unitId: String) {
+    init(unitId: String, uid: String) {
         self.unitId = unitId
+        self.uid = uid
+        Notifier.shared.start(uid: uid, unitId: unitId)
         start()
+    }
+
+    /// Passa a agenda para as notificações (só depois de tudo carregado, para não avisar à toa).
+    private func feedNotifier() {
+        guard loaded, trashLoaded, bookingsLoaded else { return }
+        Notifier.shared.process(appointments + bookingRequests + trash, uid: uid)
+        Notifier.shared.scheduleLocal(appointments)
     }
 
     deinit { listeners.forEach { $0.remove() } }
@@ -158,12 +171,18 @@ final class AgendaStore: ObservableObject {
         })
         listeners.append(sameUnit.whereField("postSaleReply", isEqualTo: "book").addSnapshotListener { [weak self] snapshot, _ in
             Task { @MainActor in
-                self?.bookingRequests = list(snapshot).values.map { $0 }
+                guard let self else { return }
+                self.bookingRequests = list(snapshot).values.map { $0 }
+                if snapshot != nil { self.bookingsLoaded = true }
+                self.feedNotifier()
             }
         })
         listeners.append(sameUnit.whereField("isDeleted", isEqualTo: true).addSnapshotListener { [weak self] snapshot, _ in
             Task { @MainActor in
-                self?.trash = list(snapshot).values.sorted { ($0.deletedAt ?? .distantFuture) > ($1.deletedAt ?? .distantFuture) }
+                guard let self else { return }
+                self.trash = list(snapshot).values.sorted { ($0.deletedAt ?? .distantFuture) > ($1.deletedAt ?? .distantFuture) }
+                if snapshot != nil { self.trashLoaded = true }
+                self.feedNotifier()
             }
         })
         listeners.append(db.collection("sellers").whereField("unitId", isEqualTo: unitId).addSnapshotListener { [weak self] snapshot, _ in
@@ -192,5 +211,6 @@ final class AgendaStore: ObservableObject {
             .sorted { ($0.date, $0.time) < ($1.date, $1.time) }
         loaded = true
         failed = false
+        feedNotifier()
     }
 }

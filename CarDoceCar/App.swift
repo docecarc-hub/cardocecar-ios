@@ -1,17 +1,32 @@
 import SwiftUI
 import FirebaseCore
+import UIKit
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        FirebaseApp.configure()
+        Notifier.shared.setUp()
+        // Precisa ser registrado antes do fim da abertura do app.
+        Notifier.registerBackgroundTask()
+        return true
+    }
+}
 
 @main
 struct CarDoceCarApp: App {
-    init() {
-        FirebaseApp.configure()
-    }
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.light)
                 .tint(Brand.blue)
+        }
+        .onChange(of: phase) { phase in
+            if phase == .background { Notifier.scheduleBackgroundRefresh() }
+            if phase == .active { Task { await Notifier.shared.refreshPermission() } }
         }
     }
 }

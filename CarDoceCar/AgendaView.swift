@@ -31,12 +31,14 @@ enum Sheet: Identifiable {
     case edit(Appointment)
     case winback
     case trash
+    case notifications
     var id: String {
         switch self {
         case .new: return "new"
         case .edit(let a): return "edit-\(a.id)"
         case .winback: return "winback"
         case .trash: return "trash"
+        case .notifications: return "notifications"
         }
     }
 }
@@ -50,6 +52,7 @@ struct AgendaView: View {
     let profile: Profile
     @EnvironmentObject private var session: Session
     @StateObject private var store: AgendaStore
+    @ObservedObject private var notifier = Notifier.shared
     @State private var now = Date()
     @State private var tab: AgendaTab = .today
     @State private var search = ""
@@ -64,7 +67,7 @@ struct AgendaView: View {
 
     init(profile: Profile) {
         self.profile = profile
-        _store = StateObject(wrappedValue: AgendaStore(unitId: profile.unitId ?? ""))
+        _store = StateObject(wrappedValue: AgendaStore(unitId: profile.unitId ?? "", uid: profile.uid))
     }
 
     private var role: Role { profile.role ?? .operacional }
@@ -81,6 +84,7 @@ struct AgendaView: View {
                             .background(Brand.tint).clipShape(RoundedRectangle(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Brand.line))
                     }
+                    if notifier.permission != .allowed { notificationsBanner }
                     todayCard
                     requestsPanel
                     if overdueCount > 0 && tab != .overdue && search.trimmed.isEmpty { overdueBanner }
@@ -96,6 +100,7 @@ struct AgendaView: View {
         }
         .background(Brand.page.ignoresSafeArea())
         .onReceive(timer) { now = $0 }
+        .task { await Notifier.shared.requestIfNeeded() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .new(let prefill):
@@ -106,6 +111,8 @@ struct AgendaView: View {
                 WinbackView(profile: profile, store: store)
             case .trash:
                 TrashView(profile: profile, store: store)
+            case .notifications:
+                NotificationsView()
             }
         }
         .alert("Excluir agendamento?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
@@ -175,6 +182,7 @@ struct AgendaView: View {
                     if role.can(.delete) {
                         Button { sheet = .trash } label: { Label("Lixeira", systemImage: "trash") }
                     }
+                    Button { sheet = .notifications } label: { Label("Notificações", systemImage: "bell.badge") }
                 }
                 Button(role: .destructive) { session.signOut() } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
             } label: {
@@ -264,6 +272,26 @@ struct AgendaView: View {
                 onResolveBooking: { toResolve = ("booking", $0) }
             )
         }
+    }
+
+    private var notificationsBanner: some View {
+        Button { sheet = .notifications } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bell.badge.fill").font(.system(size: 16, weight: .semibold)).foregroundColor(.white)
+                    .frame(width: 36, height: 36).background(Brand.blue).clipShape(Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Ligue as notificações").font(.system(size: 14, weight: .bold)).foregroundColor(Brand.ink)
+                    Text("Avisos de novos agendamentos, confirmações e lembretes.").font(.system(size: 12.5)).foregroundColor(Brand.muted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(Brand.muted)
+            }
+            .padding(12)
+            .background(Brand.blueSoft)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.blueBorder))
+        }
+        .buttonStyle(.plain)
     }
 
     private var overdueBanner: some View {
