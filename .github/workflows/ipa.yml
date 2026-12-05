@@ -23,7 +23,10 @@ jobs:
 
       - name: Compilar (sem assinatura)
         run: |
-          xcodebuild -project CarDoceCar.xcodeproj -scheme CarDoceCar             -configuration Release -sdk iphoneos -destination "generic/platform=iOS"             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -n 60; tail -n 30 build.log; exit 1; }
+          xcodebuild -project CarDoceCar.xcodeproj -scheme CarDoceCar             -configuration Release -sdk iphoneos -destination "generic/platform=iOS"             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             build > build.log 2>&1 || {
+              grep -E "error:" build.log | sort -u > errors.txt
+              n=0; while IFS= read -r line; do n=$((n+1)); lvl=error; [ $n -gt 10 ] && lvl=warning; [ $n -gt 20 ] && lvl=notice; echo "::$lvl::$line"; done < errors.txt
+              head -n 60 errors.txt; tail -n 30 build.log; exit 1; }
           tail -n 5 build.log
 
       - name: Empacotar IPA
