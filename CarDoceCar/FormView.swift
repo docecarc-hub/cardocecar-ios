@@ -28,7 +28,8 @@ struct AppointmentFormView: View {
     /// Qual seletor está aberto: "date", "time" ou nil.
     @State private var picking: String?
 
-    init(existing: Appointment?, prefill: Appointment?, profile: Profile, store: AgendaStore, onSaved: @escaping (String) -> Void) {
+    init(existing: Appointment?, prefill: Appointment?, profile: Profile, store: AgendaStore, onSaved: @escaping (String) -> Void,
+         initialDate: String? = nil, initialTime: String? = nil) {
         self.existing = existing
         self.prefill = prefill
         self.profile = profile
@@ -40,9 +41,9 @@ struct AppointmentFormView: View {
         _car = State(initialValue: base?.car ?? "")
         _service = State(initialValue: base?.service ?? "")
         _description = State(initialValue: existing?.description ?? "")
-        _day = State(initialValue: existing.flatMap { parseISO($0.date) } ?? Date())
-        let parsedTime: Date? = existing.flatMap { a in
-            timeToMinutes(a.time).flatMap { Calendar.current.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: Date()) }
+        _day = State(initialValue: existing.flatMap { parseISO($0.date) } ?? initialDate.flatMap(parseISO) ?? Date())
+        let parsedTime: Date? = (existing?.time ?? initialTime).flatMap { t in
+            timeToMinutes(t).flatMap { Calendar.current.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: Date()) }
         }
         _time = State(initialValue: parsedTime ?? Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date()) ?? Date())
         _hasTime = State(initialValue: parsedTime != nil)

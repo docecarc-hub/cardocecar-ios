@@ -28,14 +28,23 @@ enum AgendaTab: String, CaseIterable, Identifiable {
 /// O que está aberto por cima da agenda.
 enum Sheet: Identifiable {
     case new(prefill: Appointment?)
+    case newAt(date: String, time: String)
     case edit(Appointment)
+    case detail(String)
+    case reports, sellers, users, security
     case winback
     case trash
     case notifications
     var id: String {
         switch self {
         case .new: return "new"
+        case .newAt(let d, let t): return "new-\(d)-\(t)"
         case .edit(let a): return "edit-\(a.id)"
+        case .detail(let id): return "detail-\(id)"
+        case .reports: return "reports"
+        case .sellers: return "sellers"
+        case .users: return "users"
+        case .security: return "security"
         case .winback: return "winback"
         case .trash: return "trash"
         case .notifications: return "notifications"
@@ -61,6 +70,8 @@ struct AgendaView: View {
     @State private var toDelete: Appointment?
     @State private var toResolve: (kind: String, appointment: Appointment)?
     @State private var toast: String?
+    @State private var mode: AgendaMode = .list
+    @State private var calendarDay = Date()
     @Environment(\.openURL) private var openURL
 
     private let timer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
@@ -87,10 +98,21 @@ struct AgendaView: View {
                     if notifier.permission != .allowed { notificationsBanner }
                     todayCard
                     requestsPanel
-                    if overdueCount > 0 && tab != .overdue && search.trimmed.isEmpty { overdueBanner }
-                    toolbar
-                    if search.trimmed.isEmpty { tabs }
-                    content
+                    if overdueCount > 0 && tab != .overdue && search.trimmed.isEmpty && mode == .list { overdueBanner }
+                    modePicker
+                    if mode == .list {
+                        toolbar
+                        if search.trimmed.isEmpty { tabs }
+                        content
+                    } else {
+                        CalendarPanel(
+                            mode: mode, store: store, now: now, canCreate: role.can(.create),
+                            selectedDay: $calendarDay,
+                            onPickSlot: { date, time in sheet = .newAt(date: date, time: time) },
+                            onSelect: { sheet = .detail($0.id) },
+                            onShowDay: { withAnimation { mode = .day } }
+                        )
+                    }
                 }
                 .padding(16)
                 .padding(.bottom, 40)
@@ -105,6 +127,19 @@ struct AgendaView: View {
             switch sheet {
             case .new(let prefill):
                 AppointmentFormView(existing: nil, prefill: prefill, profile: profile, store: store, onSaved: showToast)
+            case .newAt(let date, let time):
+                AppointmentFormView(existing: nil, prefill: nil, profile: profile, store: store, onSaved: showToast,
+                                    initialDate: date, initialTime: time)
+            case .detail(let id):
+                detailSheet(id)
+            case .reports:
+                ReportsView(unitId: store.unitId)
+            case .sellers:
+                SellersView(store: store)
+            case .users:
+                UsersView(profile: profile)
+            case .security:
+                SecurityView(profile: profile)
             case .edit(let a):
                 AppointmentFormView(existing: a, prefill: nil, profile: profile, store: store, onSaved: showToast)
             case .winback:
@@ -175,7 +210,7 @@ struct AgendaView: View {
                 .buttonStyle(.plain)
             }
             Menu {
-                Section("(profile.name.isEmpty ? profile.email : profile.name) · (role.label)") {
+                Section("\(profile.name.isEmpty ? profile.email : profile.name) · \(role.label)") {
                     if role.can(.edit) {
                         Button { sheet = .winback } label: { Label("Clientes para chamar", systemImage: "person.crop.circle.badge.questionmark") }
                     }
@@ -184,6 +219,14 @@ struct AgendaView: View {
                     }
                     Button { sheet = .notifications } label: { Label("Notificações", systemImage: "bell.badge") }
                 }
+                if role.can(.viewReports) {
+                    Section("Administrativo") {
+                        Button { sheet = .reports } label: { Label("Relatórios", systemImage: "chart.bar.xaxis") }
+                        Button { sheet = .sellers } label: { Label("Vendedores", systemImage: "person.2") }
+                        Button { sheet = .users } label: { Label("Usuários e acessos", systemImage: "person.badge.key") }
+                    }
+                }
+                Button { sheet = .security } label: { Label("Segurança da conta", systemImage: "lock.shield") }
                 Button(role: .destructive) { session.signOut() } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
             } label: {
                 Text(initials(profile.name))
@@ -271,6 +314,47 @@ struct AgendaView: View {
                 onBook: { sheet = .new(prefill: $0) },
                 onResolveBooking: { toResolve = ("booking", $0) }
             )
+        }
+    }
+
+    /// Lista / Dia / Mês.
+    private var modePicker: some View {
+        HStack(spacing: 4) {
+            ForEach(AgendaMode.allCases) { m in
+                let on = m == mode
+                Button { withAnimation(.easeInOut(duration: 0.2)) { mode = m } } label: {
+                    Label(m.rawValue, systemImage: m.icon)
+                        .font(.system(size: 13.5, weight: on ? .semibold : .medium))
+                        .foregroundColor(on ? .white : Brand.blue)
+                        .frame(maxWidth: .infinity).frame(height: 36)
+                        .background(on ? Brand.blue : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Brand.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.line))
+    }
+
+    /// Cartão completo do agendamento tocado no calendário.
+    @ViewBuilder private func detailSheet(_ id: String) -> some View {
+        if let a = store.appointments.first(where: { $0.id == id }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Capsule().fill(Brand.lineStrong).frame(width: 40, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
+                    Text(formatDay(a.date, "EEEE, dd 'de' MMMM").capitalizedFirst)
+                        .font(.system(size: 15, weight: .bold)).foregroundColor(Brand.ink)
+                    card(a, fromSheet: true)
+                }
+                .padding(16)
+            }
+            .background(Brand.page.ignoresSafeArea())
+            .presentationDetents([.medium, .large])
+        } else {
+            Text("Agendamento não encontrado.").foregroundColor(Brand.muted).presentationDetents([.medium])
         }
     }
 
@@ -440,14 +524,21 @@ struct AgendaView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Brand.blueBorder))
     }
 
-    private func card(_ a: Appointment) -> some View {
+    private func card(_ a: Appointment, fromSheet: Bool = false) -> some View {
         AppointmentCard(
             a: a, todayIso: todayIso, now: now,
             actions: CardActions(
                 onToggleComplete: role.can(.complete) ? { toggleComplete(a) } : nil,
                 onToggleStar: role.can(.star) ? { toggleStar(a) } : nil,
                 onEdit: role.can(.edit) ? { sheet = .edit(a) } : nil,
-                onDelete: role.can(.delete) ? { toDelete = a } : nil,
+                onDelete: role.can(.delete) ? {
+                    if fromSheet {
+                        sheet = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { toDelete = a }
+                    } else {
+                        toDelete = a
+                    }
+                } : nil,
                 onWhatsApp: isValidPhone(a.phone) ? { if let url = whatsAppURL(a.phone, confirmMessage(a)) { openURL(url) } } : nil,
                 onSendReminder: role.can(.edit) && isValidPhone(a.phone) ? { sendReminder(a) } : nil
             )
