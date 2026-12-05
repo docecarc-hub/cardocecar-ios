@@ -427,9 +427,9 @@ struct AgendaView: View {
         }
     }
 
-    private func run(_ error: String, _ work: @escaping () async throws -> Void) {
+    private func run(_ failMessage: String, _ work: @escaping () async throws -> Void) {
         Task {
-            do { try await work() } catch { showToast(error) }
+            do { try await work() } catch { showToast(failMessage) }
         }
     }
 
